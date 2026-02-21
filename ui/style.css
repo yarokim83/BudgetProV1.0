@@ -1,0 +1,390 @@
+:root {
+    /* Apple Liquid Glass Concept Colors */
+    --bg-gradient-start: #1A1A1D;
+    --bg-gradient-end: #0D0D11;
+    --glass-bg: rgba(255, 255, 255, 0.03);
+    --glass-border: rgba(255, 255, 255, 0.08);
+    --text-primary: #FFFFFF;
+    --text-sec: rgba(255, 255, 255, 0.7);
+    --accent: #0071E3;
+    /* Apple Blue */
+    --accent-hover: #0077ED;
+    --copy-btn-bg: rgba(255, 255, 255, 0.1);
+    --copy-btn-hover: rgba(255, 255, 255, 0.2);
+    --input-bg: rgba(0, 0, 0, 0.4);
+    --input-border: rgba(255, 255, 255, 0.15);
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+body {
+    background: linear-gradient(135deg, var(--bg-gradient-start), var(--bg-gradient-end));
+    color: var(--text-primary);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow-y: auto;
+    /* Allow scrolling */
+    padding: 20px 0;
+    position: relative;
+    user-select: none;
+}
+
+/* Ambient glow bubbles in background */
+body::before,
+body::after {
+    content: '';
+    position: absolute;
+    width: 400px;
+    height: 400px;
+    border-radius: 50%;
+    filter: blur(100px);
+    z-index: -1;
+    opacity: 0.3;
+}
+
+body::before {
+    background: #0071E3;
+    top: -100px;
+    left: -100px;
+}
+
+body::after {
+    background: #FF2B73;
+    bottom: -100px;
+    right: -100px;
+}
+
+.glass-container {
+    width: 96%;
+    max-width: 1000px;
+    height: auto;
+    /* Let content dictate height natively */
+    display: flex;
+    flex-direction: column;
+    background: var(--glass-bg);
+    backdrop-filter: blur(30px);
+    -webkit-backdrop-filter: blur(30px);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    margin: auto 0;
+}
+
+header {
+    text-align: center;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 10px;
+}
+
+header h1 {
+    font-weight: 600;
+    font-size: 18px;
+    /* Minimized title */
+    letter-spacing: 0.5px;
+    background: linear-gradient(90deg, #fff, #a1a1a6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+header p {
+    color: var(--text-sec);
+    font-size: 11px;
+    margin-top: 0px;
+}
+
+.cards-wrapper {
+    display: flex;
+    flex-wrap: wrap;
+    /* Optional: wrap if needed, but flex column with tight gap works */
+    flex-direction: column;
+    gap: 10px;
+    /* Much tighter gap between cards */
+    flex-grow: 1;
+    /* Take remaining space */
+    justify-content: space-between;
+    /* Evenly distribute them vertically if extra space */
+}
+
+/* Individual Card */
+.card {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+    padding: 12px 16px;
+    /* Reduced padding greatly */
+    transition: transform 0.3s ease, background 0.3s ease, border-color 0.3s ease;
+    flex: 1;
+    /* Let cards stretch to fill the column evenly */
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.card:hover {
+    transform: translateY(-1px);
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+.card-header {
+    font-size: 14px;
+    /* Smaller */
+    font-weight: 500;
+    margin-bottom: 8px;
+    /* Tighter margin */
+    color: #e5e5ea;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.card-header svg {
+    width: 16px;
+    height: 16px;
+}
+
+/* Form Area */
+.input-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    /* Tighter gap */
+    margin-bottom: 10px;
+    /* Tighter margin */
+}
+
+.input-group {
+    display: flex;
+    align-items: center;
+    /* Inline labels instead of stacked to save vertical space */
+    justify-content: space-between;
+    background: var(--input-bg);
+    border: 1px solid var(--input-border);
+    border-radius: 8px;
+    padding: 0 10px;
+    transition: all 0.2s ease;
+}
+
+.input-group:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(0, 113, 227, 0.2);
+}
+
+.input-group label {
+    font-size: 11px;
+    color: var(--text-sec);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+}
+
+input.entry-input {
+    background: transparent;
+    border: none;
+    color: var(--text-primary);
+    padding: 8px 6px;
+    font-size: 14px;
+    outline: none;
+    text-align: right;
+    width: 100%;
+}
+
+input.entry-input::placeholder {
+    color: rgba(255, 255, 255, 0.2);
+}
+
+/* Results Area */
+.results {
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 10px;
+    padding: 8px 12px;
+}
+
+.result-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.result-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.result-row.main {
+    flex-direction: row;
+    /* Put main sentence inline with copy button */
+    align-items: center;
+}
+
+.result-label {
+    font-size: 11px;
+    color: var(--text-sec);
+    white-space: nowrap;
+    display: none;
+    /* Hide '결과 문장' text to save space on main line */
+}
+
+.result-text {
+    font-family: "SF Mono", Consolas, monospace;
+    font-size: 12px;
+    /* Smaller */
+    color: #ffd60a;
+    background: transparent;
+    border: none;
+    outline: none;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.result-text.main-sentence {
+    color: #e5e5ea;
+    background: transparent;
+    padding: 0;
+    border: none;
+    flex-grow: 1;
+    /* Stretch to fill */
+    margin-right: 10px;
+}
+
+button {
+    background: var(--copy-btn-bg);
+    color: var(--text-primary);
+    border: 1px solid var(--glass-border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    /* Tighter padding */
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+}
+
+button svg {
+    width: 12px;
+    height: 12px;
+}
+
+button:hover {
+    background: var(--copy-btn-hover);
+    transform: scale(1.02);
+}
+
+button:active {
+    transform: scale(0.98);
+}
+
+.btn-primary {
+    background: var(--accent);
+    border: none;
+    padding: 6px 12px;
+    flex-shrink: 0;
+}
+
+.btn-primary:hover {
+    background: var(--accent-hover);
+}
+
+.btn-primary svg {
+    width: 14px;
+    height: 14px;
+}
+
+/* Toast Notification */
+.toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(40, 40, 40, 0.9);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: white;
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.1);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    z-index: 1000;
+}
+
+.toast.show {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0);
+}
+
+/* Sub text alignment wrapper */
+.sub-items {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    gap: 8px;
+}
+
+.sub-item-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: transparent;
+    padding: 2px 4px;
+    border-radius: 0;
+    border: none;
+    flex: 1;
+}
+
+.sub-item-group span {
+    font-size: 11px;
+    color: var(--text-sec);
+}
+
+.sub-item-group input.result-text {
+    flex: 1;
+    font-size: 12px;
+    text-align: right;
+    color: #8ed4ff;
+    /* Slightly blue-ish for emphasis */
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.3);
+}

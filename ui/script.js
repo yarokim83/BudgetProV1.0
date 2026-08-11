@@ -2,7 +2,8 @@ const ACCOUNTS = [
     "장비 자재비_QC 예산",
     "장비 자재비_ARMGC 예산",
     "장비 외주수리_QC 예산",
-    "장비 외주수리_ARMGC 예산"
+    "장비 외주수리_ARMGC 예산",
+    "동력비_윤활유"
 ];
 
 // Helper to format number with commas

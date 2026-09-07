@@ -1,69 +1,61 @@
-import os
 import sys
-import json
-import subprocess
+from pathlib import Path
 
-# Ensure pywebview is installed
-try:
-    import webview
-except ImportError:
-    print("pywebview is required but not installed.")
-    print("Installing pywebview...")
-    try:
-        subprocess.check_call([sys.executable, "-m", "pip", "install", "pywebview"])
-        import webview
-    except Exception as e:
-        print(f"Failed to install pywebview: {e}")
-        print("Please run: pip install pywebview")
-        sys.exit(1)
+from storage import BudgetStore
 
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-CONFIG_FILE = os.path.join(SCRIPT_DIR, "budget_config.json")
-HTML_FILE = os.path.join(SCRIPT_DIR, "ui", "index.html")
 
 class BudgetApi:
-    def __init__(self):
-        self.config = self.load_config()
+    def __init__(self, store):
+        self._store = store
+        self._pending = False
 
-    def load_config(self):
-        if os.path.exists(CONFIG_FILE):
-            try:
-                with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-                    return json.load(f)
-            except Exception:
-                pass
-        return {}
-
-    def save_config(self, config_data):
-        try:
-            with open(CONFIG_FILE, "w", encoding="utf-8") as f:
-                json.dump(config_data, f, ensure_ascii=False, indent=4)
-        except Exception as e:
-            print(f"Error saving config: {e}")
+    def set_pending_changes(self, pending):
+        self._pending = bool(pending)
 
     def load_all_data(self):
-        return self.config
-        
-    def save_data(self, account_name, budget, exec_val):
-        self.config[account_name] = {"budget": str(budget), "exec": str(exec_val)}
-        self.save_config(self.config)
+        result = self._store.load()
+        if result['ok']:
+            self._pending = False
+        return result
+
+    def save_all_data(self, data, revision):
+        result = self._store.save(data, revision)
+        if result['ok']:
+            self._pending = False
+        return result
+
+    def restore_backup(self):
+        result = self._store.restore()
+        if result['ok']:
+            self._pending = False
+        return result
+
 
 def main():
-    api = BudgetApi()
-    
-    # Create webview window
+    try:
+        import webview
+    except ImportError:
+        sys.exit('Install dependencies first: python -m pip install -r requirements.txt')
+
+    root = Path(__file__).resolve().parent
+    legacy_paths = [root / 'budget_config.json']
+    if getattr(sys, 'frozen', False):
+        legacy_paths.insert(0, Path(sys.executable).parent / 'budget_config.json')
+    store = BudgetStore(legacy_paths=legacy_paths)
+    api = BudgetApi(store)
     window = webview.create_window(
-        title="BudgetPro V1.0 - Financial Engine",
-        url=HTML_FILE,
-        js_api=api,
-        width=1000,
-        height=750,
-        resizable=True,
-        background_color='#000000'
+        title='BudgetPro 1.1', url=str(root / 'ui' / 'index.html'),
+        js_api=api, width=1080, height=800,
+        min_size=(360, 500), background_color='#f5f6f8',
     )
-    
-    # Start app
+    def on_closing():
+        if api._pending:
+            return window.create_confirmation_dialog('BudgetPro', '\uc800\uc7a5\ud558\uc9c0 \uc54a\uc740 \ubcc0\uacbd\uc774 \uc788\uc2b5\ub2c8\ub2e4. \uc885\ub8cc\ud560\uae4c\uc694?')
+        return True
+
+    window.events.closing += on_closing
     webview.start(debug=False)
+
 
 if __name__ == '__main__':
     main()

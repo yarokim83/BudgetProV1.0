@@ -3,24 +3,42 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BudgetPro V1.0</title>
+    <title>BudgetPro 1.1</title>
+    <link rel="icon" href="app.ico">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="glass-container">
-        <header>
-            <h1>BudgetPro</h1>
-            <p>Financial Performance Engine</p>
-        </header>
-        
-        <div class="cards-wrapper" id="cards-wrapper">
-            <!-- Cards will be injected by JavaScript -->
+    <header class="app-header">
+        <div class="brand"><img src="app.ico" width="32" height="32" alt=""><h1>BudgetPro</h1><span class="version">1.1</span></div>
+        <div class="toolbar">
+            <span id="save-status" role="status">불러오는 중</span>
+            <button id="reload" title="다시 불러오기" aria-label="다시 불러오기"><i data-lucide="rotate-ccw"></i></button>
+            <button id="save" class="primary" disabled><i data-lucide="save"></i>저장</button>
         </div>
-    </div>
-
-    <!-- Notification Toast -->
-    <div id="toast" class="toast hidden">Copied to clipboard!</div>
-
+    </header>
+    <main>
+        <section id="error-panel" class="error-panel" role="alert" hidden>
+            <strong id="error-title">데이터를 불러오지 못했습니다.</strong>
+            <p id="error-detail"></p>
+            <button id="restore" hidden><i data-lucide="history"></i>이전 백업 복구</button>
+        </section>
+        <div class="section-heading"><h2>계정별 예산</h2><button id="add" disabled><i data-lucide="plus"></i>계정 추가</button></div>
+        <div id="cards-wrapper"></div>
+        <p id="empty" hidden>등록된 계정이 없습니다.</p>
+    </main>
+    <footer><span>금액 단위: 원 · 결과 문장: 천 원 미만 절사</span><span id="storage-location"></span></footer>
+    <dialog id="account-dialog">
+        <form id="account-form">
+            <h2 id="dialog-title">계정 추가</h2>
+            <label for="account-name">계정명</label>
+            <input id="account-name" maxlength="80" required autocomplete="off">
+            <p id="name-error" class="field-error" role="alert"></p>
+            <div class="dialog-actions"><button type="button" id="cancel-dialog">취소</button><button class="primary" type="submit">확인</button></div>
+        </form>
+    </dialog>
+    <div id="toast" role="status" aria-live="polite" hidden></div>
+    <script src="vendor/lucide.js"></script>
+    <script src="model.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

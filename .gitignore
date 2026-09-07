@@ -6,10 +6,18 @@ __pycache__/
 # PyInstaller
 build/
 dist/
-*.spec
+build-*/
+dist-*/
 
 # User Data
 budget_config.json
+*.bak
+*.damaged
+*.migration.json
+*.lock
+.venv/
+test-results/
+node_modules/
 
 # OS generated files
 .DS_Store

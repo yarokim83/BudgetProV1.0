@@ -1,224 +1,221 @@
-const ACCOUNTS = [
-    "장비 자재비_QC 예산",
-    "장비 자재비_ARMGC 예산",
-    "장비 외주수리_QC 예산",
-    "장비 외주수리_ARMGC 예산",
-    "동력비_윤활유"
-];
+'use strict';
+const { format, parseAmount, calculate } = BudgetModel;
+const $ = id => document.getElementById(id);
+let state = null;
+let dirty = false;
+let saving = false;
+let loading = false;
+let editId = null;
+let toastTimer;
+let bridgeTimer;
+let pendingSync = Promise.resolve();
+const invalid = new Set();
 
-// Helper to format number with commas
-function formatNumber(num) {
-    if (isNaN(num)) return "0";
-    return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+function icons() { lucide.createIcons({ attrs: { 'aria-hidden': 'true' } }); }
+function node(tag, className, text) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return element;
 }
-
-// Helper to parse input to raw number
-function parseNumberRef(str) {
-    if (!str) return 0;
-    return parseInt(str.replace(/,/g, ''), 10) || 0;
+function button(icon, label, action, className = '') {
+    const element = node('button', className);
+    element.type = 'button'; element.title = label; element.setAttribute('aria-label', label);
+    const symbol = node('i'); symbol.dataset.lucide = icon;
+    element.append(symbol); element.addEventListener('click', action);
+    return element;
 }
-
-// Real-time comma insertion for inputs
-function handleInputFormatting(e) {
-    const rawValue = parseNumberRef(e.target.value);
-    if (rawValue === 0 && e.target.value.trim() === '') {
-        e.target.value = '';
-    } else {
-        e.target.value = formatNumber(rawValue);
-    }
-
-    // Automatically recalculate based on row
-    const idParts = e.target.id.split('-');
-    const index = idParts[2];
-    calculateRow(index);
+function toast(message) {
+    clearTimeout(toastTimer);
+    $('toast').textContent = message; $('toast').hidden = false;
+    toastTimer = setTimeout(() => { $('toast').hidden = true; }, 3000);
 }
-
-// Recalculate and update UI for a specific row
-function calculateRow(index) {
-    const budgetInput = document.getElementById(`budget-input-${index}`);
-    const execInput = document.getElementById(`exec-input-${index}`);
-
-    const budgetStr = budgetInput.value;
-    const execStr = execInput.value;
-
-    const budget_won = parseNumberRef(budgetStr) || 0;
-    const execute_won = parseNumberRef(execStr) || 0;
-
-    // Calculate values
-    const budget_k = Math.floor(budget_won / 1000);
-    const execute_k = Math.floor(execute_won / 1000);
-    const unexecuted_k = budget_k - execute_k;
-    const unexecuted_won = budget_won - execute_won;
-
-    let percent = 0.0;
-    if (budget_won > 0) {
-        percent = (execute_won / budget_won) * 100;
-    }
-
-    const accountName = ACCOUNTS[index];
-
-    // Format UI fields
-    const f_budget_k = formatNumber(budget_k);
-    const f_unexec_k = formatNumber(unexecuted_k);
-    const f_exec_k = formatNumber(execute_k);
-
-    const sentence1 = `${accountName} : ￦${f_budget_k}천, 미집행 : ${f_unexec_k}천, 집행 : ￦${f_exec_k}(${percent.toFixed(1)} %)`;
-
-    const f_budget_won = formatNumber(budget_won);
-    const f_unexec_won = formatNumber(unexecuted_won);
-    const itemName = accountName.replace(" 예산", "");
-
-    // Update Outputs
-    document.getElementById(`sent1-${index}`).value = sentence1;
-    document.getElementById(`item-${index}`).value = itemName;
-    document.getElementById(`budget-won-${index}`).value = f_budget_won;
-    document.getElementById(`unexec-won-${index}`).value = f_unexec_won;
-
-    // Save to LocalStorage
-    saveToStorage(accountName, budget_won, execute_won);
+function updateStatus(message) {
+    $('save-status').textContent = message || (saving ? '저장 중' : invalid.size ? '입력 확인 필요' : dirty ? '저장하지 않은 변경' : '저장됨');
+    $('save').disabled = !state || saving || loading || !dirty || invalid.size > 0;
+    $('add').disabled = !state || saving || loading || state.accounts.length >= 200;
+    $('reload').disabled = saving || loading;
 }
-
-// Local storage helpers
-function saveToStorage(accountName, budget, exec) {
-    let data = JSON.parse(localStorage.getItem('budgetProData') || '{}');
-    data[accountName] = { budget, exec };
-    localStorage.setItem('budgetProData', JSON.stringify(data));
-
-    // Also try to save to python backend if available
-    if (window.pywebview) {
-        window.pywebview.api.save_data(accountName, budget, exec);
-    }
-}
-
-function loadFromStorage(accountName) {
-    let data = JSON.parse(localStorage.getItem('budgetProData') || '{}');
-    return data[accountName] || { budget: 0, exec: 0 };
-}
-
-// Copy to clipboard with toast notification
-function copyToClipboard(textId) {
-    const el = document.getElementById(textId);
-    if (!el || !el.value) return;
-
-    navigator.clipboard.writeText(el.value).then(() => {
-        showToast();
-    }).catch(err => {
-        console.error('Failed to copy text: ', err);
+function markDirty() {
+    dirty = true; updateStatus();
+    pendingSync = pendingSync.then(() => window.pywebview.api.set_pending_changes(true)).catch(() => {
+        showError('종료 확인 상태를 전달하지 못했습니다. 변경 내용을 저장해 주세요.');
     });
 }
-
-function showToast() {
-    const toast = document.getElementById('toast');
-    toast.className = 'toast show';
-    setTimeout(() => {
-        toast.className = 'toast hidden';
-    }, 2000);
+function showError(message, response = {}) {
+    $('error-panel').hidden = false;
+    $('error-title').textContent = message;
+    $('error-detail').textContent = response.error || '';
+    $('restore').hidden = !response.can_restore;
 }
-
-// UI Generator
-function generateUI() {
-    const wrapper = document.getElementById('cards-wrapper');
-
-    ACCOUNTS.forEach((account, index) => {
-        const saved = loadFromStorage(account);
-        const initBudget = saved.budget > 0 ? formatNumber(saved.budget) : '';
-        const initExec = saved.exec > 0 ? formatNumber(saved.exec) : '0';
-
-        const cardHTML = `
-            <div class="card">
-                <div class="card-header">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent)"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
-                    ${account}
-                </div>
-                
-                <div class="input-row">
-                    <div class="input-group">
-                        <label>예산 (원)</label>
-                        <input type="text" id="budget-input-${index}" class="entry-input" value="${initBudget}" placeholder="0" />
-                    </div>
-                    <div class="input-group">
-                        <label>집행 (원)</label>
-                        <input type="text" id="exec-input-${index}" class="entry-input" value="${initExec}" placeholder="0" />
-                    </div>
-                </div>
-                
-                <div class="results">
-                    <div class="result-row main">
-                        <span class="result-label">결과 문장</span>
-                        <input type="text" id="sent1-${index}" class="result-text main-sentence" readonly />
-                        <button onclick="copyToClipboard('sent1-${index}')" class="btn-primary">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                            복사
-                        </button>
-                    </div>
-                    
-                    <div class="result-row">
-                        <div class="sub-items">
-                            <div class="sub-item-group">
-                                <span>Item:</span>
-                                <input type="text" id="item-${index}" class="result-text" readonly />
-                                <button onclick="copyToClipboard('item-${index}')">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                                </button>
-                            </div>
-                            
-                            <div class="sub-item-group">
-                                <span>Budget:</span>
-                                <input type="text" id="budget-won-${index}" class="result-text" readonly />
-                                <button onclick="copyToClipboard('budget-won-${index}')">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                                </button>
-                            </div>
-                            
-                            <div class="sub-item-group">
-                                <span>Available:</span>
-                                <input type="text" id="unexec-won-${index}" class="result-text" readonly />
-                                <button onclick="copyToClipboard('unexec-won-${index}')">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        `;
-        wrapper.insertAdjacentHTML('beforeend', cardHTML);
-
-        // Add event listeners for inputs
-        document.getElementById(`budget-input-${index}`).addEventListener('input', handleInputFormatting);
-        document.getElementById(`exec-input-${index}`).addEventListener('input', handleInputFormatting);
-
-        // Initial calculation
-        if (initBudget || initExec !== '0') {
-            calculateRow(index);
+async function copy(text) {
+    try {
+        if (navigator.clipboard) {
+            try { await navigator.clipboard.writeText(text); toast('복사했습니다.'); return; } catch (_) { /* Use the local WebView fallback. */ }
         }
-    });
+        const focused = document.activeElement;
+        const area = node('textarea', 'clipboard-fallback'); area.value = text;
+        document.body.append(area); area.select();
+        const ok = document.execCommand('copy'); area.remove(); focused?.focus();
+        if (!ok) throw new Error('Clipboard unavailable');
+        toast('복사했습니다.');
+    } catch (_) { toast('복사하지 못했습니다. 결과를 선택해 복사하세요.'); }
 }
-
-// Initialize on load
-document.addEventListener('DOMContentLoaded', () => {
-    generateUI();
-
-    // Listen for pywebview ready to fetch initial data if localstorage is empty
-    window.addEventListener('pywebviewready', function () {
-        window.pywebview.api.load_all_data().then(data => {
-            if (data && Object.keys(data).length > 0) {
-                // Merge python backend data into local storage if it exists
-                let localData = JSON.parse(localStorage.getItem('budgetProData') || '{}');
-                let updated = false;
-                for (let acc in data) {
-                    if (!localData[acc]) {
-                        localData[acc] = { budget: parseInt(data[acc].budget) || 0, exec: parseInt(data[acc].exec) || 0 };
-                        updated = true;
-                    }
-                }
-                if (updated) {
-                    localStorage.setItem('budgetProData', JSON.stringify(localData));
-                    // Re-render UI to reflect backend data
-                    document.getElementById('cards-wrapper').innerHTML = '';
-                    generateUI();
-                }
-            }
-        });
+function refreshResult(row) {
+    const result = calculate(row);
+    const hasError = ['budget', 'exec'].some(field => invalid.has(`${row.id}-${field}`));
+    $(`sentence-${row.id}`).textContent = hasError ? '입력 금액을 확인하세요.' : result.sentence;
+    $(`remaining-${row.id}`).textContent = hasError ? '-' : format(result.remaining) + '원';
+    $(`budget-result-${row.id}`).textContent = hasError ? '-' : format(row.budget) + '원';
+    $(`item-result-${row.id}`).textContent = result.item;
+    const warning = $(`warning-${row.id}`);
+    warning.textContent = hasError ? '잘못된 입력은 저장되지 않습니다.' : row.budget === 0 && row.exec > 0 ? '예산이 0원입니다. 집행률을 산정할 수 없습니다.' : result.remaining < 0 ? `예산 초과 ${format(-result.remaining)}원` : '';
+    warning.hidden = !warning.textContent;
+    document.querySelectorAll(`[data-copy-account="${row.id}"]`).forEach(el => { el.disabled = hasError; });
+}
+function amountInput(row, field, labelText) {
+    const group = node('div', 'input-group');
+    const id = `${row.id}-${field}`;
+    const label = node('label', '', labelText); label.htmlFor = id;
+    const input = node('input', 'amount');
+    input.id = id; input.type = 'text'; input.inputMode = 'numeric'; input.autocomplete = 'off';
+    input.value = format(row[field]); input.setAttribute('aria-describedby', `${id}-error`);
+    const error = node('span', 'field-error'); error.id = `${id}-error`;
+    input.addEventListener('input', () => {
+        try {
+            row[field] = parseAmount(input.value); invalid.delete(id);
+            error.textContent = ''; input.removeAttribute('aria-invalid');
+        } catch (failure) {
+            invalid.add(id); error.textContent = failure.message; input.setAttribute('aria-invalid', 'true');
+        }
+        markDirty(); refreshResult(row);
     });
+    input.addEventListener('blur', () => { if (!invalid.has(id)) input.value = format(row[field]); });
+    group.append(label, input, error); return group;
+}
+function openAccount(row = null) {
+    editId = row?.id || null;
+    $('dialog-title').textContent = row ? '계정 이름 변경' : '계정 추가';
+    $('account-name').value = row?.name || ''; $('name-error').textContent = '';
+    $('account-dialog').showModal(); $('account-name').focus();
+}
+function allowLayoutChange() {
+    if (!invalid.size) return true;
+    toast('잘못된 금액을 먼저 수정하세요.'); return false;
+}
+function move(row, delta) {
+    if (!allowLayoutChange()) return;
+    const index = state.accounts.indexOf(row), target = index + delta;
+    if (target < 0 || target >= state.accounts.length) return;
+    [state.accounts[index], state.accounts[target]] = [state.accounts[target], state.accounts[index]];
+    markDirty(); render();
+    $(`card-${row.id}`).querySelector('button:not(:disabled)').focus();
+}
+function render() {
+    $('cards-wrapper').replaceChildren(); $('empty').hidden = state.accounts.length !== 0;
+    state.accounts.forEach((row, index) => {
+        const card = node('article', 'card'); card.id = `card-${row.id}`;
+        const heading = node('div', 'card-heading'), title = node('h3', '', row.name);
+        const actions = node('div', 'account-actions');
+        const up = button('arrow-up', '위로 이동', () => move(row, -1));
+        const down = button('arrow-down', '아래로 이동', () => move(row, 1));
+        up.disabled = index === 0; down.disabled = index === state.accounts.length - 1;
+        actions.append(up, down, button('pencil', '계정 이름 변경', () => { if (allowLayoutChange()) openAccount(row); }), button('trash-2', '계정 삭제', () => {
+            if (!allowLayoutChange() || !confirm(`“${row.name}” 계정과 금액을 삭제할까요? 저장 전에는 다시 불러오기로 취소할 수 있습니다.`)) return;
+            state.accounts = state.accounts.filter(item => item.id !== row.id); markDirty(); render();
+        }, 'danger'));
+        heading.append(title, actions);
+        const inputs = node('div', 'input-row');
+        inputs.append(amountInput(row, 'budget', '예산 (원)'), amountInput(row, 'exec', '집행 (원)'));
+        const warning = node('p', 'warning'); warning.id = `warning-${row.id}`; warning.setAttribute('role', 'status');
+        const sentenceRow = node('div', 'sentence-row');
+        const sentence = node('p', 'sentence'); sentence.id = `sentence-${row.id}`;
+        const copySentence = button('copy', '결과 문장 복사', () => copy(calculate(row).sentence)); copySentence.dataset.copyAccount = row.id;
+        sentenceRow.append(sentence, copySentence);
+        const results = node('dl', 'results');
+        for (const [key, label, value] of [
+            ['item', '계정', () => calculate(row).item], ['budget', '예산', () => String(row.budget)],
+            ['remaining', '미집행', () => String(calculate(row).remaining)],
+        ]) {
+            const cell = node('div', 'result'), term = node('dt', '', label), detail = node('dd');
+            detail.id = key === 'remaining' ? `remaining-${row.id}` : `${key}-result-${row.id}`;
+            const copyValue = button('copy', `${label} 복사`, () => copy(value())); copyValue.dataset.copyAccount = row.id;
+            cell.append(term, detail, copyValue); results.append(cell);
+        }
+        card.append(heading, inputs, warning, sentenceRow, results); $('cards-wrapper').append(card); refreshResult(row);
+    });
+    icons(); updateStatus();
+}
+async function load() {
+    if (loading || saving) return;
+    if (dirty && !confirm('저장하지 않은 변경을 버리고 다시 불러올까요?')) return;
+    loading = true;
+    $('cards-wrapper').inert = true;
+    updateStatus('불러오는 중');
+    try {
+        await pendingSync;
+        const response = await window.pywebview.api.load_all_data();
+        if (!response.ok) { showError('데이터를 불러오지 못했습니다. 원본 파일은 보존됩니다.', response); updateStatus('불러오기 실패'); return; }
+        state = response.data; dirty = false; invalid.clear(); $('error-panel').hidden = true;
+        $('storage-location').textContent = '로컬 파일 저장'; $('storage-location').title = response.path;
+        render();
+    } catch (error) { showError('앱 연결을 확인한 뒤 다시 불러오세요.', { error: error.message }); }
+    finally {
+        loading = false; $('cards-wrapper').inert = false;
+        updateStatus($('error-panel').hidden ? undefined : '불러오기 실패');
+    }
+}
+async function save() {
+    if (!state || saving || loading || invalid.size || !dirty || $('account-dialog').open) return;
+    saving = true; updateStatus();
+    // Freeze editing until the saved revision has been acknowledged.
+    document.querySelectorAll('main input, main button').forEach(el => { el.disabled = true; });
+    try {
+        await pendingSync;
+        const response = await window.pywebview.api.save_all_data(state, state.revision);
+        if (!response.ok) { showError('저장하지 못했습니다. 입력값은 화면에 유지됩니다.', response); return; }
+        state = response.data; dirty = false; $('error-panel').hidden = true; toast('저장했습니다.');
+    } catch (error) { showError('저장 연결이 끊겼습니다. 다시 불러와 저장 결과를 확인하세요.', { error: error.message }); }
+    finally { saving = false; $('restore').disabled = false; render(); }
+}
+$('account-form').addEventListener('submit', event => {
+    event.preventDefault(); const name = $('account-name').value.trim();
+    if (!name || state.accounts.some(row => row.name === name && row.id !== editId)) {
+        $('name-error').textContent = '비어 있지 않은, 중복되지 않는 이름을 입력하세요.'; return;
+    }
+    if (editId) state.accounts.find(row => row.id === editId).name = name;
+    else state.accounts.push({ id: crypto.randomUUID(), name, budget: 0, exec: 0 });
+    $('account-dialog').close(); markDirty(); render();
 });
+$('cancel-dialog').addEventListener('click', () => $('account-dialog').close());
+$('add').addEventListener('click', () => { if (allowLayoutChange()) openAccount(); });
+$('save').addEventListener('click', save);
+$('reload').addEventListener('click', () => { if (window.pywebview?.api) load(); else toast('BudgetPro 앱으로 실행해 주세요.'); });
+$('restore').addEventListener('click', async () => {
+    if (loading || saving) return;
+    if (!confirm('직전 저장 백업으로 복구할까요? 현재 파일은 별도로 보존됩니다.')) return;
+    loading = true; updateStatus('복구 중'); $('cards-wrapper').inert = true;
+    $('restore').disabled = true;
+    try {
+        await pendingSync;
+        const response = await window.pywebview.api.restore_backup();
+        if (!response.ok) { showError('백업을 복구하지 못했습니다.', response); return; }
+        state = response.data; dirty = false; invalid.clear(); $('error-panel').hidden = true; render(); toast('이전 백업을 복구했습니다.');
+    } catch (error) { showError('복구 연결에 실패했습니다.', { error: error.message }); }
+    finally { loading = false; $('cards-wrapper').inert = false; $('restore').disabled = false; updateStatus(); }
+});
+document.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); save(); }
+});
+window.addEventListener('beforeunload', event => { if (dirty || saving) { event.preventDefault(); event.returnValue = ''; } });
+window.budgetHasPendingChanges = () => dirty || saving;
+let initialized = false;
+function connect() {
+    if (initialized || !window.pywebview?.api) return;
+    initialized = true; clearTimeout(bridgeTimer); load();
+}
+window.addEventListener('pywebviewready', connect);
+icons(); connect();
+bridgeTimer = setTimeout(() => {
+    if (!initialized) { showError('BudgetPro 앱 연결이 필요합니다.', { error: '앱 실행 후 다시 시도하세요.' }); updateStatus('연결 대기'); }
+}, 5000);

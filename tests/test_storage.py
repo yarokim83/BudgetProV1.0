@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
-from storage import BudgetStore, DEFAULT_NAMES, migrate, validate
+from storage import BudgetStore, DEFAULT_NAMES, application_dir, migrate, validate
 
 
 class StorageTests(unittest.TestCase):
@@ -31,6 +31,22 @@ class StorageTests(unittest.TestCase):
         before = self.path.read_bytes()
         self.store.load()
         self.assertEqual(self.path.read_bytes(), before)
+
+    def test_default_data_directory(self):
+        with patch('storage.application_dir', return_value=Path(self.temp.name)):
+            store = BudgetStore(legacy_paths=[])
+            self.assertEqual(store.path, Path(self.temp.name) / 'Data' / 'budget_config.json')
+            self.assertTrue(store.load()['ok'])
+
+    def test_packaged_path_in_project_and_standalone(self):
+        project = Path(self.temp.name)
+        (project / 'BudgetPro.spec').touch()
+        executable = project / 'dist' / 'BudgetPro' / 'BudgetPro.exe'
+        with patch('storage.sys.frozen', True, create=True), patch('storage.sys.executable', str(executable)):
+            self.assertEqual(application_dir(), project)
+        standalone = project / 'portable' / 'BudgetPro.exe'
+        with patch('storage.sys.frozen', True, create=True), patch('storage.sys.executable', str(standalone)):
+            self.assertEqual(application_dir(), standalone.parent)
 
     def test_delete_rename_reorder_and_empty_survive_reload(self):
         data = self.store.load()['data']

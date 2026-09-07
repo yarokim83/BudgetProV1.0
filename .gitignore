@@ -10,6 +10,7 @@ build-*/
 dist-*/
 
 # User Data
+Data/
 budget_config.json
 *.bak
 *.damaged

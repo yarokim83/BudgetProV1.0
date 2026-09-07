@@ -18,8 +18,9 @@ py -m venv .venv
 ## 저장과 복구
 
 - 금액 또는 계정을 변경한 후 **저장** 버튼이나 `Ctrl+S`로 확정합니다. 저장하지 않은 변경은 상태 표시와 종료 확인으로 안내합니다.
-- 원본 데이터는 `%APPDATA%/BudgetPro/budget_config.json`입니다. 브라우저 localStorage는 읽거나 병합하지 않습니다.
-- 첫 실행 시 기존 프로그램 폴더의 `budget_config.json`을 이전합니다. 원본과 `budget_config.migration.json`을 보존합니다.
+- 원본 데이터는 프로젝트의 `Data/budget_config.json`입니다. 소스 실행과 프로젝트의 `dist/BudgetPro/BudgetPro.exe` 실행은 같은 `Data` 폴더를 사용합니다.
+- 실행 파일 폴더만 다른 위치에 배포하면 실행 파일 옆에 `Data`를 생성합니다. 기존 데이터를 함께 옮기려면 해당 폴더에 `Data`도 복사합니다.
+- 첫 실행 시 `Data`에 데이터가 없으면 기존 `%APPDATA%/BudgetPro/budget_config.json`, 프로젝트 루트의 `budget_config.json` 순서로 이전합니다. 원본과 `budget_config.migration.json`을 보존합니다.
 - 저장은 임시 파일 기록 후 교체하며, 직전 저장 상태를 `budget_config.json.bak`에 보관합니다.
 - 데이터 읽기에 실패하면 자동으로 빈 데이터로 덮어쓰지 않습니다. 백업이 있으면 화면에서 복구할 수 있고, 복구 전 파일은 `.damaged` 파일로 보존합니다.
 - 계정은 고유 ID로 관리합니다. 이름 변경은 금액을 유지하며, 삭제한 계정은 재시작 시 다시 추가되지 않습니다.
@@ -44,7 +45,9 @@ UI 테스트는 설치된 Microsoft Edge를 사용합니다. 임시 브라우저
 
 ## GitHub 백업
 
-소스, 테스트, 의존성 버전, 빌드 설정을 Git으로 관리합니다. 실제 예산 데이터, 로컬 백업, 빌드 결과는 커밋하지 않습니다. 사용자 데이터의 별도 장기 백업은 `%APPDATA%/BudgetPro` 폴더를 대상으로 합니다.
+소스, 테스트, 의존성 버전, 빌드 설정을 Git으로 관리합니다. `Data` 폴더 전체와 빌드 결과는 커밋하지 않습니다. 사용자 데이터의 별도 장기 백업은 `Data` 폴더를 대상으로 합니다.
+
+프로젝트에는 소스·테스트·빌드 설정과 최신 `dist`를 유지합니다. `build`, `test-results`, `__pycache__`는 다시 생성할 수 있는 중간 결과입니다. 이전 위치에서 수집한 데이터 사본은 `Data/legacy`에 보관합니다.
 
 ```powershell
 git add main.py storage.py ui tests README.md requirements*.txt package*.json BudgetPro.spec .gitignore

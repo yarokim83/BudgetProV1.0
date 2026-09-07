@@ -2,6 +2,7 @@ import copy
 import json
 import os
 import re
+import sys
 import tempfile
 import threading
 import uuid
@@ -18,6 +19,16 @@ DEFAULT_NAMES = [
     '\ub3d9\ub825\ube44_\uc724\ud65c\uc720 \uc608\uc0b0',
 ]
 OLD_NAME = '\ub3d9\ub825\ube44_\uc724\ud65c\uc720'
+
+
+def application_dir():
+    if not getattr(sys, 'frozen', False):
+        return Path(__file__).resolve().parent
+    executable_dir = Path(sys.executable).resolve().parent
+    project = executable_dir.parent.parent
+    if executable_dir.parent.name == 'dist' and (project / 'BudgetPro.spec').is_file():
+        return project
+    return executable_dir
 
 
 def amount(value):
@@ -104,11 +115,14 @@ def atomic_write(path, data):
 
 
 class BudgetStore:
-    def __init__(self, path=None, legacy_paths=()):
-        base = Path(os.environ.get('APPDATA', Path.home() / '.config')) / 'BudgetPro'
-        self.path = Path(path) if path else base / 'budget_config.json'
+    def __init__(self, path=None, legacy_paths=None):
+        base = application_dir()
+        self.path = Path(path) if path else base / 'Data' / 'budget_config.json'
         self.backup = self.path.with_suffix('.json.bak')
-        self.legacy_paths = list(legacy_paths)
+        if legacy_paths is None and path is None:
+            old_data = Path(os.environ.get('APPDATA', Path.home() / '.config')) / 'BudgetPro'
+            legacy_paths = [old_data / 'budget_config.json', base / 'budget_config.json']
+        self.legacy_paths = list(legacy_paths or ())
         self._lock = threading.RLock()
 
     @contextmanager

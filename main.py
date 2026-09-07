@@ -38,10 +38,7 @@ def main():
         sys.exit('Install dependencies first: python -m pip install -r requirements.txt')
 
     root = Path(__file__).resolve().parent
-    legacy_paths = [root / 'budget_config.json']
-    if getattr(sys, 'frozen', False):
-        legacy_paths.insert(0, Path(sys.executable).parent / 'budget_config.json')
-    store = BudgetStore(legacy_paths=legacy_paths)
+    store = BudgetStore()
     api = BudgetApi(store)
     window = webview.create_window(
         title='BudgetPro 1.1', url=str(root / 'ui' / 'index.html'),

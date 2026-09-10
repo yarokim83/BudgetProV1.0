@@ -134,8 +134,8 @@ function render() {
         sentenceRow.append(sentence, copySentence);
         const results = node('dl', 'results');
         for (const [key, label, value] of [
-            ['item', '계정', () => calculate(row).item], ['budget', '예산', () => String(row.budget)],
-            ['remaining', '미집행', () => String(calculate(row).remaining)],
+            ['item', '계정', () => calculate(row).item], ['budget', '예산', () => format(row.budget) + '원'],
+            ['remaining', '미집행', () => format(calculate(row).remaining) + '원'],
         ]) {
             const cell = node('div', 'result'), term = node('dt', '', label), detail = node('dd');
             detail.id = key === 'remaining' ? `remaining-${row.id}` : `${key}-result-${row.id}`;
